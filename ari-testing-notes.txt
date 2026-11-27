@@ -1,0 +1,8 @@
+ari-01 - ECC384 - shortlived - respects ARI
+ari-02 - ECC384 - shortlived - respects ARI
+ari-03 - ECC384 - shortlived - respects ARI
+ari-04 - RSA4096 - classic - respects ARI
+ari-05 - RSA2048 - classic - respects ARI
+ari-06 - ECC384 - shortlived - no ARI, always renew
+ari-07 - RSA4096 - classic - no ARI, always renew
+
