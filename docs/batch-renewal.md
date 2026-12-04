@@ -15,7 +15,12 @@ account and directory for the whole job.
 | `tasks/acme-decision.yaml` | Vault checks, ARI and expiration backstop |
 | `tasks/acme-issue.yaml` | Existing issuance, DNS cleanup and Vault persistence |
 | `vars/acme-ari-certificates-staging.yaml` | Staging catalog for ARI 01–07 |
+| `vars/acme-ari-certificates-prod.yaml` | Production catalog for all 15 existing LE Prod FQDNs |
 | `vars/acme-certificates-mcp-test.yaml` | Dedicated new FQDNs for staging first issuance |
+
+Set `acme_profile: ""` on an entry to leave the profile to the CA default.
+This preserves the behavior of legacy v2 templates that never selected a profile.
+The generic batch default remains `classic` when the setting is absent.
 
 Select another catalog with the AAP variable `certificate_catalog`, relative to
 the playbook directory. A catalog has this shape:
@@ -43,8 +48,9 @@ renewal is deliberately unavailable in the batch entry point.
 Keep Vault tokens, Cloudflare tokens, ACME account keys, Webex tokens, and PKCS#12
 passphrases in AAP credentials or protected launch inputs. Never put them in the
 catalog. `acme_notify: false` suppresses Webex messages during validation.
-Catalogs marked `acme_environment: staging` require the exact Let's Encrypt
-staging directory and reject other credentials before service calls. Missing
+Catalogs marked `acme_environment: staging` or `acme_environment: production`
+require the corresponding Let's Encrypt directory and reject other credentials
+before service calls. Missing
 issuance inputs fail before a private key or ACME order is created.
 
 ## Renewal decisions and results
