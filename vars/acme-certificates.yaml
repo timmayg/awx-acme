@@ -1,0 +1,13 @@
+---
+# Start with a staging pilot. Keep production and staging in separate AAP templates
+# because the ACME account and directory are injected by AAP credentials.
+certificate_defaults:
+  key_type: ECC
+  acme_profile: shortlived
+
+certificates:
+  - fqdn: aa-test-ari-02.timslab.fun
+    zone: timslab.fun
+  - fqdn: aa-test-ari-03.timslab.fun
+    zone: timslab.fun
+

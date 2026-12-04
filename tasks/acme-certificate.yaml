@@ -1,0 +1,51 @@
+---
+- name: Process one certificate without stopping the batch
+  block:
+    - name: Reset all state carried between certificates
+      ansible.builtin.set_fact:
+        allow_renewal: true
+        ari_info: {}
+        ari_fallback: {}
+        acme_workdir: ''
+        acme_vault_written: false
+
+    - name: Determine whether issuance or renewal is needed
+      ansible.builtin.include_tasks: acme-decision.yaml
+
+    - name: Issue only when due and outside check mode
+      when: allow_renewal | bool and not ansible_check_mode
+      block:
+        - name: Allocate a private directory for this certificate
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: acme-
+          register: acme_tempdir
+
+        - name: Set this certificate's artifact directory
+          ansible.builtin.set_fact:
+            acme_workdir: '{{ acme_tempdir.path }}'
+
+        - name: Issue and persist this certificate
+          ansible.builtin.include_tasks: acme-issue.yaml
+
+    - name: Record the certificate decision
+      ansible.builtin.set_fact:
+        acme_results: >-
+          {{ acme_results + [{'fqdn': fqdn,
+               'status': ('would_issue' if is_new_cert else 'would_renew')
+                         if ansible_check_mode and allow_renewal else
+                         (('issued' if is_new_cert else 'renewed') if allow_renewal else 'skipped'),
+               'vault_written': acme_vault_written}] }}
+  rescue:
+    - name: Record a failure and continue with the next certificate
+      ansible.builtin.set_fact:
+        acme_results: >-
+          {{ acme_results + [{'fqdn': fqdn, 'status': 'failed',
+               'task': ansible_failed_task.name, 'vault_written': acme_vault_written}] }}
+  always:
+    - name: Remove private artifacts even after an issuance failure
+      ansible.builtin.file:
+        path: '{{ acme_workdir }}'
+        state: absent
+      when: acme_workdir | length > 0
+

@@ -15,3 +15,6 @@ Request a Certificate
 /003-create-acme-certificate-v2.yaml
 
 Done!
+
+For a Git-managed certificate list and ARI-driven batch renewal, see
+[Batch certificate renewal](docs/batch-renewal.md).
