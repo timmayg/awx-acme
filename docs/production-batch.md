@@ -67,7 +67,45 @@ errors, and confirm how installation jobs select Vault versions. Disable the
 legacy issuance schedules before enabling the consolidated schedule. Preserve
 old templates and schedule definitions for rollback.
 
-The shared Git project currently uses manual synchronization. Sync it after
-merging catalog changes and before validating or running the batch. This setup
-does not silently change the synchronization behavior of other jobs using the
-same project.
+The shared Git project has update-on-launch disabled. Verify its checked-out
+revision after merges and before validating or running the batch. For this
+validation it was synchronized to the merged PR #5 commit. This setup did not
+change the existing project's synchronization configuration.
+
+
+## Completed AAP validation
+
+PR **#5** was merged as `7662a8f79f54a80d799e9529c9fb63172d6d07c4`.
+Staging Check job **167262** passed all seven FQDNs on project **11** with no
+Vault writes. Production Check job **167265** passed all 15 FQDNs at that same
+revision, with **no Vault writes**, 11 skips and four `would_renew` decisions.
+
+| FQDN | Check result | Vault version |
+| --- | --- | ---: |
+| awx.theglens.net | would_renew | 7 |
+| ise1.theglens.net | skipped | 50 |
+| lab-ftd.timslab.fun | skipped | 11 |
+| vault-16.timslab.fun | skipped | 4 |
+| vault.theglens.net | skipped | 15 |
+| win-files.timslab.fun | skipped | 7 |
+| ssl-vpn.theglens.net | would_renew | 8 |
+| awx-demo.theglens.net | skipped | 8 |
+| ise-lab1-1.timslab.fun | skipped | 127 |
+| lab-ftd.theglens.net | skipped | 12 |
+| proto-asa-01.timslab.fun | skipped | 1 |
+| rhel-aap-01.timslab.fun | skipped | 10 |
+| rhel-aap-02.timslab.fun | would_renew | 1 |
+| short-ecc.timslab.fun | skipped | 72 |
+| stage-v3-cert.timslab.fun | would_renew | 8 |
+
+Schedule **36**, `ACME - ARI Prod - Every 12 Hours`, was verified disabled with
+Run job type. Staging schedule **35** also remained disabled. Existing production
+schedules were not modified. The redundant project **105**,
+`ACME - Staging Batch (main)`, was permanently deleted after confirming that no
+job template used it; its absence was verified through AAP. Templates **106**
+and **107** both use the existing project **11**, `Git - awx-acme`.
+
+All **11** offline integration tests passed, including the production-directory
+checks. Both catalog preparation and Ansible syntax validation passed. The four
+`would_renew` results are pending live production cutover; no renewal was forced
+or performed by the setup jobs.
