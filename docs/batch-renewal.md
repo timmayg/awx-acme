@@ -109,6 +109,9 @@ The existing configuration requires reconciliation before production cutover:
   credential sets, so they must not be blindly combined by template name.
 - Template 79's display name mentions an IP address, but its `fqdn` variable is
   `ssl-vpn.theglens.net`. Use the actual variable when building the catalog.
+- The legacy v2 playbook hard-codes ECC even when the template has no
+  `key_type` variable. Carry that forward explicitly in a production catalog;
+  the new batch's generic default is RSA 2048 and is not a migration inference.
 - Schedule 18 is named "Every 61 Days" but its recurrence is yearly. Several
   other schedules include expired end dates. Names and enabled flags alone do
   not establish whether a schedule will run again.
@@ -132,3 +135,37 @@ ARI outage fallback, lifetime-aware thresholds, optional-variable isolation,
 duplicate and invalid catalogs, and forced-renewal rejection. They require a
 Python environment with PyYAML and `ansible-playbook` on PATH. They use no
 credentials or network. AAP staging runs supply the end-to-end issuance check.
+
+## Staging validation evidence — December 4, 2026
+
+Validation used isolated AAP project **102** (`MCP - ACME Batch Validation`),
+batch template **103** and single-certificate template **104**. Both templates
+default to check mode, prompt for credentials, and have no schedules. Jobs used
+Cloudflare **9**, LE Stage **15** and Vault **12**, with Webex notifications
+disabled. PKCS#12 testing used a newly generated test passphrase, supplied at
+launch rather than committed or copied from an existing template.
+
+| AAP job | Test | Result |
+| --- | --- | --- |
+| 167187 | Batch check mode for two missing test FQDNs | Both `would_issue`; no Vault writes |
+| 167189 | First issuance: ECC/shortlived and RSA/classic | Both `issued`, stored in Vault |
+| 167195 | Repeat live batch | Both `skipped`; Vault versions remained 1 |
+| 167200 | Skip two certs, then issue RSA 3072 with two SANs | First two `skipped`; third `issued` at Vault version 1 |
+| 167202 | Single-cert check mode with the explicit test override | `would_renew`; Vault remained version 1 |
+| 167204 | Single-cert staging renewal with the explicit test override | `renewed`; verified Vault version 2 |
+| 167206 | Final live batch after renewal | All three `skipped`; versions stayed 2, 1 and 1, with no writes |
+
+Jobs 167200 and 167204 used commit
+`40cf8ab8d96b8e5d73c50c0453086c422e145fa5`, including read-back verification of
+every Vault artifact and expected version. Job 167200 confirmed successful
+DNS TXT value cleanup and private temporary-directory removal. Its certificate
+issuer was `(STAGING) Ersatz Emmer YR2`, with both requested SANs present.
+The single-certificate renewal template intentionally has `debug_mode` and
+`force_allow_renewal` enabled for this dedicated test FQDN; it is unscheduled
+and defaults to check mode. The batch template rejects forced renewal.
+
+Both entry points passed local syntax checks and all **nine** offline tests
+passed. No repository CI checks were configured. Existing production projects,
+templates, schedules and device installations were not modified. The PR is an
+implementation and staging pilot; production catalog reconciliation and device
+installation verification remain prerequisites to production cutover.
