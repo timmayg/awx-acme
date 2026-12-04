@@ -5,7 +5,7 @@
   tasks:
     - name: Load the Git-managed certificate catalog
       ansible.builtin.include_vars:
-        file: '{{ certificate_catalog | default("vars/acme-certificates.yaml") }}'
+        file: '{{ certificate_catalog | default("vars/acme-ari-certificates-staging.yaml") }}'
         name: acme_catalog
 
     - name: Validate catalog and reject global force-renewal

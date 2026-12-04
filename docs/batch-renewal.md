@@ -14,7 +14,7 @@ account and directory for the whole job.
 | `tasks/acme-certificate.yaml` | Per-certificate state, error collection and private artifact cleanup |
 | `tasks/acme-decision.yaml` | Vault checks, ARI and expiration backstop |
 | `tasks/acme-issue.yaml` | Existing issuance, DNS cleanup and Vault persistence |
-| `vars/acme-certificates.yaml` | Initial two-certificate staging pilot |
+| `vars/acme-ari-certificates-staging.yaml` | Staging catalog for ARI 01–07 |
 | `vars/acme-certificates-mcp-test.yaml` | Dedicated new FQDNs for staging first issuance |
 
 Select another catalog with the AAP variable `certificate_catalog`, relative to
