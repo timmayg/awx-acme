@@ -1,6 +1,7 @@
 ---
 # Start with a staging pilot. Keep production and staging in separate AAP templates
 # because the ACME account and directory are injected by AAP credentials.
+acme_environment: staging
 certificate_defaults:
   key_type: ECC
   acme_profile: shortlived

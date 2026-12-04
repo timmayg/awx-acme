@@ -72,6 +72,9 @@
       | int))
     fail_msg: The current Vault certificate is missing or vault_kv_version is not current.
     quiet: true
+- name: Record the current Vault version
+  ansible.builtin.set_fact:
+    acme_vault_version: '{{ none if is_new_cert else vault_cert.metadata.version }}'
 - name: Inspect current certificate lifetime for the renewal backstop
   community.crypto.x509_certificate_info:
     content: '{{ vault_cert.data.data.cert }}'

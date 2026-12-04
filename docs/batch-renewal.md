@@ -43,6 +43,9 @@ renewal is deliberately unavailable in the batch entry point.
 Keep Vault tokens, Cloudflare tokens, ACME account keys, Webex tokens, and PKCS#12
 passphrases in AAP credentials or protected launch inputs. Never put them in the
 catalog. `acme_notify: false` suppresses Webex messages during validation.
+Catalogs marked `acme_environment: staging` require the exact Let's Encrypt
+staging directory and reject other credentials before service calls. Missing
+issuance inputs fail before a private key or ACME order is created.
 
 ## Renewal decisions and results
 
@@ -50,6 +53,8 @@ Vault is read before each decision. Authentication and connectivity failures are
 errors, never permission to issue. First issuance requires an independently
 confirmed missing secret in a KV v2 mount. Vault writes retain the existing
 field names, including the legacy PKCS#12 fields, and use compare-and-swap.
+After writing, the playbook reads back the version and every artifact and
+verifies their contents. Results include the observed `vault_version`.
 
 ARI uses the existing `start` algorithm. The expiration backstop defaults to
 one-third of the certificate lifetime remaining, or half for certificates with

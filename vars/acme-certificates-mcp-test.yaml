@@ -1,5 +1,6 @@
 ---
 # Dedicated new names for first-issuance validation; Let's Encrypt STAGING only.
+acme_environment: staging
 certificate_defaults:
   key_type: ECC
   acme_profile: shortlived

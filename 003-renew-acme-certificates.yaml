@@ -34,6 +34,12 @@
       loop_control:
         label: '{{ item.fqdn | default("invalid entry") }}'
 
+    - name: Require the staging directory for a staging catalog
+      ansible.builtin.assert:
+        that: acme_directory == 'https://acme-staging-v02.api.letsencrypt.org/directory'
+        fail_msg: This catalog requires the Let's Encrypt staging credential.
+      when: acme_catalog.acme_environment | default('') == 'staging'
+
     - name: Reject duplicate certificate paths and unsupported defaults
       ansible.builtin.assert:
         that:

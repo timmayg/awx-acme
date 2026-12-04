@@ -163,6 +163,34 @@
 - name: Record that Vault contains the new certificate
   ansible.builtin.set_fact:
     acme_vault_written: true
+- name: Read back the persisted certificate and artifacts
+  community.hashi_vault.vault_kv2_get:
+    path: '{{ fqdn }}'
+    url: '{{ vault_url }}'
+    auth_method: '{{ vault_auth_method }}'
+    token: '{{ vault_token }}'
+    engine_mount_point: '{{ vault_mount }}'
+  register: acme_saved_cert
+  no_log: true
+
+- name: Verify the saved version and artifacts
+  ansible.builtin.assert:
+    that:
+      - (acme_saved_cert.metadata.version | int) == (1 if is_new_cert else (vault_cert.metadata.version | int) + 1)
+      - acme_saved_cert.data.data.cert == lookup('file', acme_workdir ~ '/' ~ fqdn ~ '.cer')
+      - acme_saved_cert.data.data.private_key == lookup('file', acme_workdir ~ '/' ~ fqdn ~ '.key')
+      - acme_saved_cert.data.data.public_key == lookup('file', acme_workdir ~ '/' ~ fqdn ~ '.pub')
+      - acme_saved_cert.data.data.chain == lookup('file', acme_workdir ~ '/' ~ fqdn ~ '.chain')
+      - acme_saved_cert.data.data.fullchain == lookup('file', acme_workdir ~ '/' ~ fqdn ~ '.fullchain')
+      - acme_saved_cert.data.data.p12_in_base64 == lookup('file', acme_workdir ~ '/pkcs12_file.p12.txt')
+      - acme_saved_cert.data.data.p12_in_binary == (pkcs12_file.stdout | from_json)
+    quiet: true
+  no_log: true
+
+- name: Record the verified Vault version
+  ansible.builtin.set_fact:
+    acme_vault_version: '{{ acme_saved_cert.metadata.version }}'
+
 - name: Fail after persistence if DNS cleanup needs attention
   ansible.builtin.assert:
     that: not (cloudflare_dns_delete.failed | default(false))

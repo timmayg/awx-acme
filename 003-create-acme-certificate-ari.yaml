@@ -11,6 +11,11 @@
   - name: Report certificate result
     ansible.builtin.debug:
       var: acme_results
+  - name: Publish the certificate result for AAP workflows
+    ansible.builtin.set_stats:
+      data:
+        acme_results: '{{ acme_results }}'
+      per_host: false
   - name: Fail if certificate processing failed
     ansible.builtin.assert:
       that: acme_results | selectattr('status', 'equalto', 'failed') | list | length == 0

@@ -45,7 +45,7 @@ elif name == 'acme_certificate_renewal_info':
 
 
 class BatchTests(unittest.TestCase):
-    def run_batch(self, entries, check=True, defaults=None, extra=None):
+    def run_batch(self, entries, check=True, defaults=None, extra=None, environment=None, single=False):
         with tempfile.TemporaryDirectory(prefix='acme-test-') as tmp:
             tmp = Path(tmp)
             collections = tmp / 'collections'
@@ -56,7 +56,8 @@ class BatchTests(unittest.TestCase):
                 path.mkdir(parents=True, exist_ok=True)
                 (path / (module + '.py')).write_text(MOCK)
             catalog = tmp / 'catalog.yaml'
-            catalog.write_text(yaml.safe_dump(dict(certificate_defaults=defaults or {}, certificates=entries)))
+            catalog.write_text(yaml.safe_dump(dict(certificate_defaults=defaults or {}, certificates=entries,
+                                                  acme_environment=environment or '')))
             variables = dict(certificate_catalog=str(catalog), vault_url='https://unused.invalid',
                              vault_auth_method='token', vault_token='offline', vault_mount='kv',
                              acme_directory='https://unused.invalid', acme_notify=False)
@@ -67,8 +68,9 @@ class BatchTests(unittest.TestCase):
                        ANSIBLE_REMOTE_TEMP=str(tmp / 'remote'),
                        ANSIBLE_COLLECTIONS_PATH=str(collections) + os.pathsep + os.environ.get('ANSIBLE_COLLECTIONS_PATH', ''),
                        ANSIBLE_NOCOLOR='1', ACME_TEST_LOG=str(tmp / 'calls.jsonl'))
+            playbook = '003-create-acme-certificate-ari.yaml' if single else '003-renew-acme-certificates.yaml'
             cmd = ['ansible-playbook', '-i', 'localhost,', '-c', 'local',
-                   str(ROOT / '003-renew-acme-certificates.yaml'), '-e', '@' + str(varsfile),
+                   str(ROOT / playbook), '-e', '@' + str(varsfile),
                    '-e', 'ansible_python_interpreter=' + os.sys.executable]
             if check:
                 cmd.append('--check')
@@ -129,6 +131,27 @@ class BatchTests(unittest.TestCase):
         result, calls = self.run_batch([self.cert('due')], extra={'force_allow_renewal': True})
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [])
+
+    def test_staging_catalog_rejects_other_directories(self):
+        result, calls = self.run_batch([self.cert('due')], environment='staging')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
+
+    def test_missing_issuance_inputs_fail_before_order_and_continue(self):
+        result, calls = self.run_batch([self.cert('due'), self.cert('skip')], check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('"status": "failed"', result.stdout)
+        self.assertIn('"status": "skipped"', result.stdout)
+        self.assertIn('Require issuance credentials', result.stdout)
+        self.assertNotIn('TASK [Allocate a private directory', result.stdout)
+        self.assertEqual(sum(c['module'] == 'vault_kv2_get' for c in calls), 2)
+
+    def test_single_certificate_entry_point_in_check_mode(self):
+        result, calls = self.run_batch([], single=True, extra={'fqdn': 'due.example.com', 'zone': 'example.com'})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('"status": "would_renew"', result.stdout)
+        self.assertEqual(sum(c['module'] == 'vault_kv2_get' for c in calls), 1)
+        self.assertRegex(result.stdout, r'changed=0\s')
 
 
 if __name__ == '__main__':
