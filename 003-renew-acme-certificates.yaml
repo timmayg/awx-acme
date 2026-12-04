@@ -15,6 +15,7 @@
           - acme_catalog.certificates is not string
           - acme_catalog.certificates | length > 0
           - acme_catalog.certificate_defaults | default({}) is mapping
+          - acme_catalog.acme_environment | default('') in ['', 'staging', 'production']
           - not (force_allow_renewal | default(false) | bool)
         fail_msg: Supply a nonempty certificate catalog. Batch runs do not permit forced renewal.
 
@@ -39,6 +40,12 @@
         that: acme_directory == 'https://acme-staging-v02.api.letsencrypt.org/directory'
         fail_msg: This catalog requires the Let's Encrypt staging credential.
       when: acme_catalog.acme_environment | default('') == 'staging'
+
+    - name: Require the production directory for a production catalog
+      ansible.builtin.assert:
+        that: acme_directory == 'https://acme-v02.api.letsencrypt.org/directory'
+        fail_msg: This catalog requires the Let's Encrypt production credential.
+      when: acme_catalog.acme_environment | default('') == 'production'
 
     - name: Reject duplicate certificate paths and unsupported defaults
       ansible.builtin.assert:

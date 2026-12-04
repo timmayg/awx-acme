@@ -24,8 +24,8 @@
               - acme_contact | default('') | string | length > 0
               - cloudflare_api_key | default('') | string | length > 0
               - key_type in ['RSA', 'ECC']
-              - acme_profile | default('') | length > 0
-            fail_msg: Required issuance credentials or key/profile settings are missing.
+              - acme_profile is not defined or acme_profile is string
+            fail_msg: Required issuance credentials or key/profile settings are missing or invalid.
             quiet: true
           no_log: true
 

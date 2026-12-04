@@ -47,7 +47,7 @@
     include_renewal_cert_id: '{{ ''when_ari_supported'' if (ari_info.supports_ari | default(false)) else
       ''never'' }}'
     force: true
-    profile: '{{ acme_profile }}'
+    profile: '{{ acme_profile | default(omit, true) }}'
   register: challenge_response
   no_log: true
 - name: 07 - Extract pending DNS-01 challenges

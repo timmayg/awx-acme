@@ -1,0 +1,92 @@
+---
+# Production certificates from existing LE Prod templates. Secrets remain in AAP.
+# An empty acme_profile preserves the legacy CA-default behavior.
+acme_environment: production
+certificate_defaults:
+  key_type: ECC
+  acme_profile: ""
+
+certificates:
+  # Source template(s): 80.
+  - fqdn: awx.theglens.net
+    zone: theglens.net
+    key_type: ECC
+    acme_profile: ''
+  # Source template(s): 27.
+  - fqdn: ise1.theglens.net
+    zone: theglens.net
+    key_type: ECC
+    acme_profile: ''
+  # Source template(s): 41.
+  - fqdn: lab-ftd.timslab.fun
+    zone: timslab.fun
+    sans:
+    - DNS:lab-ftd1.timslab.fun
+    - DNS:lab-ftd2.timslab.fun
+    - DNS:lab-ftd3.timslab.fun
+    - DNS:lab-ftd4.timslab.fun
+    key_type: ECC
+    acme_profile: ''
+  # Source template(s): 30.
+  - fqdn: vault-16.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: ''
+  # Source template(s): 36.
+  - fqdn: vault.theglens.net
+    zone: theglens.net
+    key_type: ECC
+    acme_profile: ''
+  # Source template(s): 39.
+  - fqdn: win-files.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: ''
+  # Source template(s): 40, 79.
+  - fqdn: ssl-vpn.theglens.net
+    zone: theglens.net
+    key_type: ECC
+    acme_profile: tlsserver
+  # Source template(s): 37.
+  - fqdn: awx-demo.theglens.net
+    zone: theglens.net
+    key_type: RSA
+    rsa_key_size: 2048
+    acme_profile: classic
+  # Source template(s): 67, 46.
+  - fqdn: ise-lab1-1.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: shortlived
+  # Source template(s): 42.
+  - fqdn: lab-ftd.theglens.net
+    zone: theglens.net
+    key_type: ECC
+    acme_profile: classic
+  # Source template(s): 94.
+  - fqdn: proto-asa-01.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: classic
+  # Source template(s): 45.
+  - fqdn: rhel-aap-01.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 2048
+    acme_profile: classic
+  # Source template(s): 91.
+  - fqdn: rhel-aap-02.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 2048
+    acme_profile: classic
+  # Source template(s): 44.
+  - fqdn: short-ecc.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: shortlived
+  # Source template(s): 28.
+  - fqdn: stage-v3-cert.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: shortlived

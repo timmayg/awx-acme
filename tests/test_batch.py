@@ -137,6 +137,19 @@ class BatchTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, [])
 
+    def test_production_catalog_rejects_staging_directory(self):
+        result, calls = self.run_batch([self.cert('due')], environment='production',
+                                      extra={'acme_directory': 'https://acme-staging-v02.api.letsencrypt.org/directory'})
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
+
+    def test_production_catalog_accepts_production_directory(self):
+        result, calls = self.run_batch([self.cert('due')], environment='production',
+                                      extra={'acme_directory': 'https://acme-v02.api.letsencrypt.org/directory'})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('"status": "would_renew"', result.stdout)
+        self.assertEqual(sum(c['module'] == 'vault_kv2_get' for c in calls), 1)
+
     def test_missing_issuance_inputs_fail_before_order_and_continue(self):
         result, calls = self.run_batch([self.cert('due'), self.cert('skip')], check=False)
         self.assertNotEqual(result.returncode, 0)
