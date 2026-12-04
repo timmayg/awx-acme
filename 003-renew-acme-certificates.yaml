@@ -1,0 +1,92 @@
+---
+- name: Check a certificate catalog and renew only certificates that are due
+  hosts: localhost
+  gather_facts: true
+  tasks:
+    - name: Load the Git-managed certificate catalog
+      ansible.builtin.include_vars:
+        file: '{{ certificate_catalog | default("vars/acme-certificates.yaml") }}'
+        name: acme_catalog
+
+    - name: Validate catalog and reject global force-renewal
+      ansible.builtin.assert:
+        that:
+          - acme_catalog.certificates is sequence
+          - acme_catalog.certificates is not string
+          - acme_catalog.certificates | length > 0
+          - acme_catalog.certificate_defaults | default({}) is mapping
+          - not (force_allow_renewal | default(false) | bool)
+        fail_msg: Supply a nonempty certificate catalog. Batch runs do not permit forced renewal.
+
+    - name: Validate every entry before contacting any service
+      ansible.builtin.assert:
+        that:
+          - item is mapping
+          - item.fqdn is match('^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$')
+          - item.zone is defined
+          - item.fqdn == item.zone or item.fqdn.endswith('.' ~ item.zone)
+          - >-
+            (item.keys() | list | difference(['fqdn', 'zone', 'sans', 'key_type',
+             'rsa_key_size', 'acme_profile', 'remaining_days', 'remaining_percentage',
+             'vault_kv_version'])) | length == 0
+        quiet: true
+      loop: '{{ acme_catalog.certificates }}'
+      loop_control:
+        label: '{{ item.fqdn | default("invalid entry") }}'
+
+    - name: Require the staging directory for a staging catalog
+      ansible.builtin.assert:
+        that: acme_directory == 'https://acme-staging-v02.api.letsencrypt.org/directory'
+        fail_msg: This catalog requires the Let's Encrypt staging credential.
+      when: acme_catalog.acme_environment | default('') == 'staging'
+
+    - name: Reject duplicate certificate paths and unsupported defaults
+      ansible.builtin.assert:
+        that:
+          - >-
+            acme_catalog.certificates | map(attribute='fqdn') | map('lower') | unique | length ==
+            acme_catalog.certificates | length
+          - >-
+            (acme_catalog.certificate_defaults | default({})).keys() | list |
+            difference(['key_type', 'rsa_key_size', 'acme_profile', 'remaining_days',
+                        'remaining_percentage']) | length == 0
+
+    - name: Initialize batch results
+      ansible.builtin.set_fact:
+        acme_results: []
+
+    - name: Process certificates serially with isolated per-certificate settings
+      ansible.builtin.include_tasks: tasks/acme-certificate.yaml
+      loop: '{{ acme_catalog.certificates }}'
+      loop_control:
+        loop_var: acme_entry
+        label: '{{ acme_entry.fqdn }}'
+      vars:
+        acme_certificate: '{{ acme_catalog.certificate_defaults | default({}) | combine(acme_entry) }}'
+        fqdn: '{{ acme_certificate.fqdn }}'
+        zone: '{{ acme_certificate.zone }}'
+        key_type: '{{ acme_certificate.key_type | default("RSA") }}'
+        rsa_key_size: '{{ acme_certificate.rsa_key_size | default(2048) }}'
+        acme_profile: '{{ acme_certificate.acme_profile | default("classic") }}'
+        sans: '{{ acme_certificate.sans | default(undef()) }}'
+        remaining_days: '{{ acme_certificate.remaining_days | default(undef()) }}'
+        remaining_percentage: '{{ acme_certificate.remaining_percentage | default(undef()) }}'
+        vault_kv_version: '{{ acme_certificate.vault_kv_version | default(undef()) }}'
+        debug_mode: false
+        force_allow_renewal: false
+
+    - name: Report every certificate result
+      ansible.builtin.debug:
+        var: acme_results
+
+    - name: Publish the batch results for AAP workflows
+      ansible.builtin.set_stats:
+        data:
+          acme_results: '{{ acme_results }}'
+        per_host: false
+
+    - name: Fail the job if any certificate failed
+      ansible.builtin.assert:
+        that: acme_results | selectattr('status', 'equalto', 'failed') | list | length == 0
+        fail_msg: One or more certificates failed. See acme_results for the affected FQDNs.
+

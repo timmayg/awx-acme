@@ -1,0 +1,23 @@
+---
+# Dedicated new names for first-issuance validation; Let's Encrypt STAGING only.
+acme_environment: staging
+certificate_defaults:
+  key_type: ECC
+  acme_profile: shortlived
+
+certificates:
+  - fqdn: mcp-batch-01.timslab.fun
+    zone: timslab.fun
+  - fqdn: mcp-batch-02.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 2048
+    acme_profile: classic
+  - fqdn: mcp-batch-03.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 3072
+    acme_profile: classic
+    sans:
+      - DNS:mcp-batch-03.timslab.fun
+      - DNS:mcp-batch-alias-03.timslab.fun

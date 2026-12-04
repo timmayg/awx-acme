@@ -1,0 +1,135 @@
+---
+- name: Print the name of the FQDN
+  ansible.builtin.debug:
+    msg: The fqdn for this certificate will be {{ fqdn }}.
+- name: 01 - Attempt to read existing certificate from Vault
+  community.hashi_vault.vault_kv2_get:
+    path: '{{ fqdn }}'
+    url: '{{ vault_url }}'
+    auth_method: '{{ vault_auth_method }}'
+    token: '{{ vault_token }}'
+    engine_mount_point: '{{ vault_mount }}'
+  register: vault_cert
+  check_mode: false
+  no_log: true
+  ignore_errors: true
+  changed_when: false
+- name: 02 - Does Vault have a Certitificate for this FQDN
+  ansible.builtin.set_fact:
+    is_new_cert: '{{ vault_cert is failed }}'
+- name: Stop on an unexpected Vault read failure
+  ansible.builtin.fail:
+    msg: Vault could not read {{ fqdn }}. Check authentication, connectivity, and the KV v2 mount.
+  when:
+  - is_new_cert
+  - not ((vault_cert.msg | default('')).startswith('Invalid or missing path'))
+- name: Verify that the Vault secret is missing before first issuance
+  when: is_new_cert
+  vars:
+    kv_mount: '{{ vault_mount | regex_replace(''^/+|/+$'', '''') }}'
+    kv_path: '{{ kv_mount }}/data/{{ fqdn }}'
+    kv_api: '{{ vault_url | regex_replace(''/+$'', '''') }}/v1'
+    kv_namespace: '{{ lookup(''ansible.builtin.env'', ''VAULT_NAMESPACE'') }}'
+  block:
+  - name: Read the Vault mount and the not-found response
+    ansible.builtin.uri:
+      url: '{{ kv_api }}/{{ item.path | urlencode }}'
+      status_code: '{{ [item.status] }}'
+      headers: |-
+        {{ {'X-Vault-Token': vault_token}
+           | combine({'X-Vault-Namespace': kv_namespace} if kv_namespace else {}) }}
+      ca_path: '{{ lookup(''ansible.builtin.env'', ''VAULT_CACERT'') | default(omit, true) }}'
+      follow_redirects: none
+      use_netrc: false
+    loop:
+    - path: sys/internal/ui/mounts/{{ kv_path }}
+      status: 200
+    - path: '{{ kv_path }}'
+      status: 404
+    register: vault_missing_check
+    check_mode: false
+    no_log: true
+  - name: Require a KV v2 mount and a genuinely missing secret
+    ansible.builtin.assert:
+      that:
+      - vault_missing_check.results[0].json.data.path == kv_mount ~ '/'
+      - vault_missing_check.results[0].json.data.type == 'kv'
+      - (vault_missing_check.results[0].json.data.options.version | string) == '2'
+      - vault_missing_check.results[1].json.errors == []
+      - (vault_missing_check.results[1].json.data | default(none)) is none
+      quiet: true
+    no_log: true
+  rescue:
+  - name: Stop when first issuance cannot be confirmed
+    ansible.builtin.fail:
+      msg: Could not confirm that {{ fqdn }} is missing. Check the KV v2 mount and whether the latest
+        version was deleted.
+- name: Validate the current Vault certificate and any requested version
+  ansible.builtin.assert:
+    that:
+    - is_new_cert or (vault_cert.data.data.cert | default('', true) | length > 0)
+    - vault_kv_version is not defined or (not is_new_cert and (vault_kv_version | int) == (vault_cert.metadata.version
+      | int))
+    fail_msg: The current Vault certificate is missing or vault_kv_version is not current.
+    quiet: true
+- name: Record the current Vault version
+  ansible.builtin.set_fact:
+    acme_vault_version: '{{ none if is_new_cert else vault_cert.metadata.version }}'
+- name: Inspect current certificate lifetime for the renewal backstop
+  community.crypto.x509_certificate_info:
+    content: '{{ vault_cert.data.data.cert }}'
+  register: acme_existing_info
+  when: not is_new_cert
+- name: Choose a lifetime-aware renewal backstop
+  ansible.builtin.set_fact:
+    acme_fallback_percentage: |-
+      {{ remaining_percentage | default(
+           0.5 if ((acme_existing_info.not_after | to_datetime('%Y%m%d%H%M%SZ')) -
+                   (acme_existing_info.not_before | to_datetime('%Y%m%d%H%M%SZ'))).total_seconds() < 864000
+           else (1.0 / 3.0)) }}
+  when: not is_new_cert
+- block:
+  - name: 02a - Get ARI renewal info
+    community.crypto.acme_certificate_renewal_info:
+      acme_directory: '{{ acme_directory }}'
+      acme_version: 2
+      certificate_content: '{{ vault_cert.data.data.cert }}'
+      ari_algorithm: start
+      remaining_days: '{{ remaining_days | default(omit) }}'
+      remaining_percentage: '{{ acme_fallback_percentage if remaining_days is undefined else omit }}'
+    register: ari_info
+    ignore_errors: true
+  - name: Check expiration without ARI if the ARI request failed
+    community.crypto.acme_certificate_renewal_info:
+      acme_directory: '{{ acme_directory }}'
+      acme_version: 2
+      certificate_content: '{{ vault_cert.data.data.cert }}'
+      use_ari: false
+      remaining_days: '{{ remaining_days | default(omit) }}'
+      remaining_percentage: '{{ acme_fallback_percentage if remaining_days is undefined else omit }}'
+    register: ari_fallback
+    when: ari_info is failed
+  - name: 02b - Determine ARI renewal eligibility
+    ansible.builtin.set_fact:
+      allow_renewal: '{{ (ari_fallback if ari_info is failed else ari_info).should_renew }}'
+  - name: DEBUG - Force ARI renewal for testing
+    ansible.builtin.set_fact:
+      allow_renewal: true
+    when:
+    - force_allow_renewal | default(false) | bool
+    - debug_mode | default(false) | bool
+  - name: DEBUG - Print override warning
+    ansible.builtin.debug:
+      msg: 'WARNING: force_allow_renewal override is ENABLED'
+    when:
+    - force_allow_renewal | default(false) | bool
+    - debug_mode | default(false) | bool
+  - name: 02c - Print ARI timing and renewal decision
+    ansible.builtin.debug:
+      msg:
+      - 'Renewal decision: {{ (ari_fallback if ari_info is failed else ari_info).msg | default(''Renewal
+        threshold not reached.'') }}'
+      - 'Allow renewal: {{ allow_renewal }}'
+  when:
+  - not is_new_cert
+  - vault_cert.data is defined
