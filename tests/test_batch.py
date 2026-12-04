@@ -143,7 +143,9 @@ class BatchTests(unittest.TestCase):
         self.assertIn('"status": "failed"', result.stdout)
         self.assertIn('"status": "skipped"', result.stdout)
         self.assertIn('Require issuance credentials', result.stdout)
-        self.assertNotIn('TASK [Allocate a private directory', result.stdout)
+        self.assertEqual(result.stdout.count('TASK [Allocate a private directory'), 1)
+        self.assertRegex(result.stdout, r'Allocate a private directory[^\n]*\n+skipping:')
+        self.assertRegex(result.stdout, r'changed=0\s')
         self.assertEqual(sum(c['module'] == 'vault_kv2_get' for c in calls), 2)
 
     def test_single_certificate_entry_point_in_check_mode(self):

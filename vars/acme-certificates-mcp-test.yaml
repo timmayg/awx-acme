@@ -13,3 +13,11 @@ certificates:
     key_type: RSA
     rsa_key_size: 2048
     acme_profile: classic
+  - fqdn: mcp-batch-03.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 3072
+    acme_profile: classic
+    sans:
+      - DNS:mcp-batch-03.timslab.fun
+      - DNS:mcp-batch-alias-03.timslab.fun
