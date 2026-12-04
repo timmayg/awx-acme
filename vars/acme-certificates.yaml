@@ -1,14 +1,47 @@
 ---
-# Start with a staging pilot. Keep production and staging in separate AAP templates
-# because the ACME account and directory are injected by AAP credentials.
+# Migrated ARI 01–07 staging catalog. Secrets remain in AAP.
 acme_environment: staging
 certificate_defaults:
   key_type: ECC
   acme_profile: shortlived
 
 certificates:
+  # Legacy job template 52; retained for rollback.
+  - fqdn: aa-test-ari-01.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    acme_profile: shortlived
+  # Legacy job template 54; retained for rollback.
   - fqdn: aa-test-ari-02.timslab.fun
     zone: timslab.fun
+    key_type: ECC
+    acme_profile: shortlived
+  # Legacy job template 55; retained for rollback.
   - fqdn: aa-test-ari-03.timslab.fun
     zone: timslab.fun
-
+    key_type: ECC
+    acme_profile: shortlived
+  # Legacy job template 56; retained for rollback.
+  - fqdn: aa-test-ari-04.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 4096
+    acme_profile: classic
+  # Legacy job template 81; retained for rollback.
+  - fqdn: aa-test-ari-05.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 2048
+    acme_profile: classic
+  # Legacy job template 59; retained for rollback.
+  - fqdn: aa-test-ari-06.timslab.fun
+    zone: timslab.fun
+    key_type: ECC
+    rsa_key_size: 4096
+    acme_profile: shortlived
+  # Legacy job template 83; retained for rollback.
+  - fqdn: aa-test-ari-07.timslab.fun
+    zone: timslab.fun
+    key_type: RSA
+    rsa_key_size: 4096
+    acme_profile: classic
