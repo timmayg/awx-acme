@@ -8,7 +8,7 @@ The seven-certificate catalog was committed to `main` as `2d8060aeb4aaaf7b4380bc
 - AAP project **105**: `ACME - Staging Batch (main)`, following `main` with update-on-launch enabled.
 - Job template **106**: `ACME - ARI 01–07 Staging Batch`.
 - Playbook: `003-renew-acme-certificates.yaml`.
-- Catalog: `vars/acme-certificates.yaml`.
+- Catalog: `vars/acme-ari-certificates-staging.yaml`.
 - Inventory **5**, execution environment **10**, image `quay.io/timmayg/timmay-prod:v2.2`.
 - Existing credentials: Cloudflare **9**, LE Stage **15**, Vault **12**, Webex **16**.
 - New protected PKCS12 credential **22**, custom type **42** with a secret input. It retains the existing shared export passphrase, stored encrypted by AAP and injected at runtime. The template contains no plaintext passphrase.
