@@ -1,5 +1,12 @@
 ---
 - name: Process one certificate without stopping the batch
+  module_defaults:
+    community.hashi_vault.vault_kv2_get: &acme_vault_connection
+      url: '{{ vault_url }}'
+      auth_method: '{{ vault_auth_method }}'
+      token: '{{ vault_token }}'
+      engine_mount_point: '{{ vault_mount }}'
+    community.hashi_vault.vault_kv2_write: *acme_vault_connection
   block:
     - name: Reset all state carried between certificates
       ansible.builtin.set_fact:

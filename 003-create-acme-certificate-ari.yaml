@@ -1,7 +1,7 @@
 ---
 - name: Create or renew one ACME certificate and store it in Vault
   hosts: localhost
-  gather_facts: true
+  gather_facts: false
   tasks:
   - name: Initialize certificate results
     ansible.builtin.set_fact:

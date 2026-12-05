@@ -1,14 +1,18 @@
 ---
 - name: Check a certificate catalog and renew only certificates that are due
   hosts: localhost
-  gather_facts: true
+  gather_facts: false
+  vars:
+    acme_directories:
+      staging: https://acme-staging-v02.api.letsencrypt.org/directory
+      production: https://acme-v02.api.letsencrypt.org/directory
   tasks:
     - name: Load the Git-managed certificate catalog
       ansible.builtin.include_vars:
         file: '{{ certificate_catalog | default("vars/acme-ari-certificates-staging.yaml") }}'
         name: acme_catalog
 
-    - name: Validate catalog and reject global force-renewal
+    - name: Validate catalog and reject global overrides
       ansible.builtin.assert:
         that:
           - acme_catalog.certificates is sequence
@@ -17,35 +21,18 @@
           - acme_catalog.certificate_defaults | default({}) is mapping
           - acme_catalog.acme_environment | default('') in ['', 'staging', 'production']
           - not (force_allow_renewal | default(false) | bool)
-        fail_msg: Supply a nonempty certificate catalog. Batch runs do not permit forced renewal.
+          - vault_kv_version is not defined
+        fail_msg: >-
+          Supply a nonempty certificate catalog. Batch runs do not permit forced renewal
+          or a vault_kv_version pin.
 
-    - name: Validate every entry before contacting any service
+    - name: Require the Let's Encrypt directory that matches the catalog environment
       ansible.builtin.assert:
-        that:
-          - item is mapping
-          - item.fqdn is match('^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$')
-          - item.zone is defined
-          - item.fqdn == item.zone or item.fqdn.endswith('.' ~ item.zone)
-          - >-
-            (item.keys() | list | difference(['fqdn', 'zone', 'sans', 'key_type',
-             'rsa_key_size', 'acme_profile', 'remaining_days', 'remaining_percentage',
-             'vault_kv_version'])) | length == 0
-        quiet: true
-      loop: '{{ acme_catalog.certificates }}'
-      loop_control:
-        label: '{{ item.fqdn | default("invalid entry") }}'
-
-    - name: Require the staging directory for a staging catalog
-      ansible.builtin.assert:
-        that: acme_directory == 'https://acme-staging-v02.api.letsencrypt.org/directory'
-        fail_msg: This catalog requires the Let's Encrypt staging credential.
-      when: acme_catalog.acme_environment | default('') == 'staging'
-
-    - name: Require the production directory for a production catalog
-      ansible.builtin.assert:
-        that: acme_directory == 'https://acme-v02.api.letsencrypt.org/directory'
-        fail_msg: This catalog requires the Let's Encrypt production credential.
-      when: acme_catalog.acme_environment | default('') == 'production'
+        that: acme_directory == acme_directories[acme_catalog.acme_environment]
+        fail_msg: >-
+          This {{ acme_catalog.acme_environment }} catalog requires the Let's Encrypt
+          {{ acme_catalog.acme_environment }} credential.
+      when: acme_catalog.acme_environment | default('') | length > 0
 
     - name: Reject duplicate certificate paths and unsupported defaults
       ansible.builtin.assert:
@@ -57,6 +44,37 @@
             (acme_catalog.certificate_defaults | default({})).keys() | list |
             difference(['key_type', 'rsa_key_size', 'acme_profile', 'remaining_days',
                         'remaining_percentage']) | length == 0
+
+    # Settings are checked here, not at issuance, so a typo fails on the next run
+    # instead of months later when the certificate finally becomes due.
+    - name: Validate every entry and its effective settings before contacting any service
+      ansible.builtin.assert:
+        that:
+          - item is mapping
+          - item.fqdn is match('^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$')
+          - item.zone is defined
+          - item.zone == item.zone | lower
+          - item.fqdn == item.zone or item.fqdn.endswith('.' ~ item.zone)
+          - >-
+            (item.keys() | list | difference(['fqdn', 'zone', 'sans', 'key_type',
+             'rsa_key_size', 'acme_profile', 'remaining_days', 'remaining_percentage'])) | length == 0
+          - effective.key_type | default('RSA') in ['RSA', 'ECC']
+          - effective.key_type | default('RSA') == 'ECC' or (effective.rsa_key_size | default(2048) | int) in [2048, 3072, 4096]
+          - effective.acme_profile is not defined or effective.acme_profile is string
+          - effective.sans is not defined or (effective.sans is sequence and effective.sans is not string)
+          - effective.remaining_days is not defined or (effective.remaining_days | int) > 0
+          - >-
+            effective.remaining_percentage is not defined or
+            (0 < (effective.remaining_percentage | float) < 1)
+        fail_msg: >-
+          Invalid catalog entry. FQDNs and zones must be lowercase, key_type must be RSA or ECC,
+          rsa_key_size must be 2048, 3072 or 4096, and remaining_percentage must be between 0 and 1.
+        quiet: true
+      vars:
+        effective: '{{ acme_catalog.certificate_defaults | default({}) | combine(item if item is mapping else {}) }}'
+      loop: '{{ acme_catalog.certificates }}'
+      loop_control:
+        label: '{{ item.fqdn | default("invalid entry") }}'
 
     - name: Initialize batch results
       ansible.builtin.set_fact:
@@ -78,9 +96,6 @@
         sans: '{{ acme_certificate.sans | default(undef()) }}'
         remaining_days: '{{ acme_certificate.remaining_days | default(undef()) }}'
         remaining_percentage: '{{ acme_certificate.remaining_percentage | default(undef()) }}'
-        vault_kv_version: '{{ acme_certificate.vault_kv_version | default(undef()) }}'
-        debug_mode: false
-        force_allow_renewal: false
 
     - name: Report every certificate result
       ansible.builtin.debug:
@@ -96,4 +111,3 @@
       ansible.builtin.assert:
         that: acme_results | selectattr('status', 'equalto', 'failed') | list | length == 0
         fail_msg: One or more certificates failed. See acme_results for the affected FQDNs.
-
