@@ -33,6 +33,8 @@ certificates:
     key_type: RSA
     rsa_key_size: 2048
     acme_profile: classic
+    # TEMP: forces a renewal test through the expiry check; remove after the run.
+    remaining_days: 365
   # Legacy job template 59; retained for rollback.
   - fqdn: aa-test-ari-06.timslab.fun
     zone: timslab.fun
