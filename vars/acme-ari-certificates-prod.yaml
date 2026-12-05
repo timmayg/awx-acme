@@ -36,7 +36,9 @@ certificates:
   - fqdn: vault.theglens.net
     zone: theglens.net
     key_type: ECC
-    acme_profile: ''
+    # Shortlived (~6.7 days); installed on ubuntu-06 every 6 hours by AAP template
+    # 110 "Vault - Install TLS Certificate (vault.theglens.net)" (awx-vault repo).
+    acme_profile: shortlived
   # Source template(s): 39.
   - fqdn: win-files.timslab.fun
     zone: timslab.fun
