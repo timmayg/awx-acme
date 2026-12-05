@@ -35,7 +35,7 @@ SANs on `lab-ftd.timslab.fun` are preserved as a list.
 | ise1.theglens.net | 27 | 27 | ECC | CA default |
 | lab-ftd.timslab.fun | 41 | 41 | ECC | CA default |
 | vault-16.timslab.fun | 30 | 30 | ECC | CA default |
-| vault.theglens.net | 36 | 36 | ECC | CA default |
+| vault.theglens.net | 36 | 36 | ECC | shortlived (changed Dec 5, 2026) |
 | win-files.timslab.fun | 39 | 39 | ECC | CA default |
 | ssl-vpn.theglens.net | 40, 79 | 40 | ECC | tlsserver |
 | awx-demo.theglens.net | 37 | 37 | RSA | classic |
