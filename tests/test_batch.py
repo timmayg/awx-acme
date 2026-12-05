@@ -50,6 +50,7 @@ class BatchTests(unittest.TestCase):
             tmp = Path(tmp)
             collections = tmp / 'collections'
             for ns, coll, module in [('community', 'hashi_vault', 'vault_kv2_get'),
+                                     ('community', 'hashi_vault', 'vault_kv2_write'),
                                      ('community', 'crypto', 'x509_certificate_info'),
                                      ('community', 'crypto', 'acme_certificate_renewal_info')]:
                 path = collections / 'ansible_collections' / ns / coll / 'plugins' / 'modules'
@@ -120,7 +121,12 @@ class BatchTests(unittest.TestCase):
         cases = [[], [self.cert('duplicate'), self.cert('duplicate')],
                  [self.cert('wrong', force_allow_renewal=True)],
                  [dict(fqdn='bad/name.example.com', zone='example.com')],
-                 [dict(fqdn='valid.example.com', zone='other.example.com')]]
+                 [dict(fqdn='valid.example.com', zone='other.example.com')],
+                 [dict(fqdn='Upper.example.com', zone='example.com')],
+                 [self.cert('pinned', vault_kv_version=3)],
+                 [self.cert('typo', key_type='EC')],
+                 [self.cert('size', key_type='RSA', rsa_key_size=1024)],
+                 [self.cert('pct', remaining_percentage=33)]]
         for entries in cases:
             with self.subTest(entries=entries):
                 result, calls = self.run_batch(entries)

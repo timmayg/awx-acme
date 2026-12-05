@@ -39,11 +39,16 @@ certificates:
 ```
 
 Entries may override `key_type`, `rsa_key_size`, `acme_profile`, `sans`,
-`remaining_days`, `remaining_percentage`, and `vault_kv_version`. Defaults may
-contain the key, profile and remaining-lifetime settings. A version override must
-match the current Vault version. Duplicate FQDNs, paths, unrelated zones and
-unsupported keys fail validation before contacting external services. Forced
-renewal is deliberately unavailable in the batch entry point.
+`remaining_days`, and `remaining_percentage`. Defaults may contain the key,
+profile and remaining-lifetime settings. FQDNs and zones must be lowercase,
+because the FQDN is the Vault path. Duplicate FQDNs, paths, unrelated zones,
+unsupported keys, and invalid effective settings (`key_type` other than `RSA` or
+`ECC`, `rsa_key_size` other than 2048, 3072 or 4096, `remaining_percentage`
+outside 0–1) fail validation before contacting external services, even for
+certificates that are not yet due. Forced renewal and `vault_kv_version` are
+deliberately unavailable in the batch entry point: a pinned version would stop
+matching after the first renewal. The single-certificate entry point still
+accepts `vault_kv_version`.
 
 Keep Vault tokens, Cloudflare tokens, ACME account keys, Webex tokens, and PKCS#12
 passphrases in AAP credentials or protected launch inputs. Never put them in the

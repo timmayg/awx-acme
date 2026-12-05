@@ -1,14 +1,7 @@
 ---
-- name: Print the name of the FQDN
-  ansible.builtin.debug:
-    msg: The fqdn for this certificate will be {{ fqdn }}.
 - name: 01 - Attempt to read existing certificate from Vault
   community.hashi_vault.vault_kv2_get:
     path: '{{ fqdn }}'
-    url: '{{ vault_url }}'
-    auth_method: '{{ vault_auth_method }}'
-    token: '{{ vault_token }}'
-    engine_mount_point: '{{ vault_mount }}'
   register: vault_cert
   check_mode: false
   no_log: true
@@ -130,6 +123,4 @@
       - 'Renewal decision: {{ (ari_fallback if ari_info is failed else ari_info).msg | default(''Renewal
         threshold not reached.'') }}'
       - 'Allow renewal: {{ allow_renewal }}'
-  when:
-  - not is_new_cert
-  - vault_cert.data is defined
+  when: not is_new_cert
