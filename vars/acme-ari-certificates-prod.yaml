@@ -62,8 +62,6 @@ certificates:
     zone: timslab.fun
     key_type: ECC
     acme_profile: shortlived
-    # TEMP: forces one renewal to switch to shortlived now. Remove right after the run.
-    remaining_days: 365
   # Source template(s): 42.
   - fqdn: lab-ftd.theglens.net
     zone: theglens.net
@@ -91,12 +89,8 @@ certificates:
     zone: timslab.fun
     key_type: ECC
     acme_profile: shortlived
-    # TEMP: forces one renewal to switch to shortlived now. Remove right after the run.
-    remaining_days: 365
   # Source template(s): 28.
   - fqdn: stage-v3-cert.timslab.fun
     zone: timslab.fun
     key_type: ECC
     acme_profile: shortlived
-    # TEMP: forces one renewal to switch to shortlived now. Remove right after the run.
-    remaining_days: 365
