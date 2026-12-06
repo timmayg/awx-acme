@@ -39,8 +39,6 @@ certificates:
     # Shortlived (~6.7 days); installed on ubuntu-06 every 6 hours by AAP template
     # 110 "Vault - Install TLS Certificate (vault.theglens.net)" (awx-vault repo).
     acme_profile: shortlived
-    # TEMP: forces one renewal to switch to shortlived now. Remove right after the run.
-    remaining_days: 365
   # Source template(s): 39.
   - fqdn: win-files.timslab.fun
     zone: timslab.fun
