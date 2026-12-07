@@ -8,22 +8,22 @@
 #
 # Needs credential 12 "aa - Vault Info - PROD" (vault_url, vault_mount,
 # vault_token, vault_auth_method).
-# Optional: key_name, the Vault KV path (default generic_use_mldsa_keys, next to
-# generic_use_ec384_keys and generic_use_rsa4096_keys), and ml_dsa_variant,
-# one of ML-DSA-44, ML-DSA-65 (default), ML-DSA-87.
+# Optional: ml_dsa_variant, one of ML-DSA-44, ML-DSA-65 (default), ML-DSA-87.
+#
+# The key is always stored at kv/generic_use_mldsa_keys, next to
+# generic_use_ec384_keys and generic_use_rsa4096_keys. The path is fixed on
+# purpose and cannot be changed at launch. Each run writes a new KV version;
+# Vault keeps the earlier versions.
 - name: Create an ML-DSA key and store it in Vault
   hosts: localhost
   gather_facts: false
   vars:
-    key_name: generic_use_mldsa_keys
     ml_dsa_variant: ML-DSA-65
   tasks:
     - name: Check the inputs
       ansible.builtin.assert:
-        that:
-          - key_name | default('') | length > 0
-          - ml_dsa_variant in ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']
-        fail_msg: Set key_name, and ml_dsa_variant to ML-DSA-44, ML-DSA-65 or ML-DSA-87.
+        that: ml_dsa_variant in ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']
+        fail_msg: Set ml_dsa_variant to ML-DSA-44, ML-DSA-65 or ML-DSA-87.
         quiet: true
 
     - name: Check that OpenSSL supports ML-DSA
@@ -59,7 +59,7 @@
 
         - name: 03 - Store both keys in Vault KV
           community.hashi_vault.vault_kv2_write:
-            path: '{{ key_name }}'
+            path: generic_use_mldsa_keys
             url: '{{ vault_url }}'
             auth_method: '{{ vault_auth_method }}'
             token: '{{ vault_token }}'
@@ -72,7 +72,7 @@
 
         - name: Report the result
           ansible.builtin.debug:
-            msg: 'Stored a new {{ ml_dsa_variant }} key pair in Vault KV at {{ vault_mount }}/{{ key_name }}.'
+            msg: 'Stored a new {{ ml_dsa_variant }} key pair in Vault KV at {{ vault_mount }}/generic_use_mldsa_keys.'
       always:
         - name: Remove the working directory and the private key in it
           ansible.builtin.file:
