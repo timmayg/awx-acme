@@ -61,7 +61,7 @@
             engine_mount_point: '{{ vault_mount }}'
             data:
               algorithm: RSA
-              key_size: '{{ rsa_bits }}'
+              key_size: '{{ rsa_bits | string }}'
               public_key: "{{ lookup('ansible.builtin.file', rsa_dir.path ~ '/public.pem') }}"
               private_key: "{{ lookup('ansible.builtin.file', rsa_dir.path ~ '/private.pem') }}"
           no_log: true
