@@ -1,0 +1,77 @@
+---
+# Creates an ML-DSA (FIPS 204, post-quantum) key pair and stores it in Vault KV,
+# like 000-create-ec384-key.yaml and 000-create-rsa-key.yaml.
+#
+# community.crypto cannot generate ML-DSA keys, so this calls OpenSSL directly,
+# which needs OpenSSL 3.5 or newer in the execution environment. Let's Encrypt
+# does not issue certificates for ML-DSA keys; this key is for other uses.
+#
+# Needs: key_name (the Vault KV path), and credential 12 "aa - Vault Info - PROD"
+# (vault_url, vault_mount, vault_token, vault_auth_method).
+# Optional: ml_dsa_variant, one of ML-DSA-44, ML-DSA-65 (default), ML-DSA-87.
+- name: Create an ML-DSA key and store it in Vault
+  hosts: localhost
+  gather_facts: false
+  vars:
+    ml_dsa_variant: ML-DSA-65
+  tasks:
+    - name: Check the inputs
+      ansible.builtin.assert:
+        that:
+          - key_name | default('') | length > 0
+          - ml_dsa_variant in ['ML-DSA-44', 'ML-DSA-65', 'ML-DSA-87']
+        fail_msg: Set key_name, and ml_dsa_variant to ML-DSA-44, ML-DSA-65 or ML-DSA-87.
+        quiet: true
+
+    - name: Check that OpenSSL supports ML-DSA
+      ansible.builtin.command: openssl list -signature-algorithms
+      register: openssl_algorithms
+      changed_when: false
+
+    - name: Stop if this OpenSSL is too old for ML-DSA
+      ansible.builtin.assert:
+        that: ml_dsa_variant | lower in openssl_algorithms.stdout | lower
+        fail_msg: >-
+          This execution environment's OpenSSL does not support {{ ml_dsa_variant }}.
+          ML-DSA needs OpenSSL 3.5 or newer.
+        quiet: true
+
+    - name: Make a private working directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: mldsa
+      register: mldsa_dir
+
+    - name: Create the key and store it
+      block:
+        - name: 01 - Generate the ML-DSA private key
+          ansible.builtin.command:
+            argv: [openssl, genpkey, -algorithm, '{{ ml_dsa_variant }}', -out, '{{ mldsa_dir.path }}/private.pem']
+            creates: '{{ mldsa_dir.path }}/private.pem'
+
+        - name: 02 - Extract the public key
+          ansible.builtin.command:
+            argv: [openssl, pkey, -in, '{{ mldsa_dir.path }}/private.pem', -pubout, -out, '{{ mldsa_dir.path }}/public.pem']
+            creates: '{{ mldsa_dir.path }}/public.pem'
+
+        - name: 03 - Store both keys in Vault KV
+          community.hashi_vault.vault_kv2_write:
+            path: '{{ key_name }}'
+            url: '{{ vault_url }}'
+            auth_method: '{{ vault_auth_method }}'
+            token: '{{ vault_token }}'
+            engine_mount_point: '{{ vault_mount }}'
+            data:
+              algorithm: '{{ ml_dsa_variant }}'
+              public_key: "{{ lookup('ansible.builtin.file', mldsa_dir.path ~ '/public.pem') }}"
+              private_key: "{{ lookup('ansible.builtin.file', mldsa_dir.path ~ '/private.pem') }}"
+          no_log: true
+
+        - name: Report the result
+          ansible.builtin.debug:
+            msg: 'Stored a new {{ ml_dsa_variant }} key pair in Vault KV at {{ vault_mount }}/{{ key_name }}.'
+      always:
+        - name: Remove the working directory and the private key in it
+          ansible.builtin.file:
+            path: '{{ mldsa_dir.path }}'
+            state: absent
