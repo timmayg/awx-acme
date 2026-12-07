@@ -1,0 +1,74 @@
+---
+# Reports which key types the execution environment's OpenSSL can generate:
+# every curve offered by 000-create-ec-key-survey.yaml, ML-DSA, and the RSA
+# size extremes. Read-only: keys go to a temporary directory that is deleted,
+# and nothing is written to Vault. Run it after changing the EE image.
+- name: Report what this execution environment's OpenSSL can generate
+  hosts: localhost
+  gather_facts: false
+  vars:
+    openssl_probe:
+      # label: genpkey arguments
+      P-192 (prime192v1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:prime192v1']
+      P-224 (secp224r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:secp224r1']
+      P-256 (prime256v1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:prime256v1']
+      P-384 (secp384r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:secp384r1']
+      P-521 (secp521r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:secp521r1']
+      Ed25519: [-algorithm, ED25519]
+      Ed448: [-algorithm, ED448]
+      X25519: [-algorithm, X25519]
+      X448: [-algorithm, X448]
+      secp256k1: [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:secp256k1']
+      brainpoolP256r1: [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:brainpoolP256r1']
+      brainpoolP384r1: [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:brainpoolP384r1']
+      brainpoolP512r1: [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:brainpoolP512r1']
+      K-233 (sect233k1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect233k1']
+      K-283 (sect283k1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect283k1']
+      K-409 (sect409k1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect409k1']
+      K-571 (sect571k1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect571k1']
+      B-233 (sect233r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect233r1']
+      B-283 (sect283r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect283r1']
+      B-409 (sect409r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect409r1']
+      B-571 (sect571r1): [-algorithm, EC, -pkeyopt, 'ec_paramgen_curve:sect571r1']
+      ML-DSA-44: [-algorithm, ML-DSA-44]
+      ML-DSA-65: [-algorithm, ML-DSA-65]
+      ML-DSA-87: [-algorithm, ML-DSA-87]
+      RSA 512: [-algorithm, RSA, -pkeyopt, 'rsa_keygen_bits:512']
+      RSA 1024: [-algorithm, RSA, -pkeyopt, 'rsa_keygen_bits:1024']
+  tasks:
+    - name: Read the OpenSSL version
+      ansible.builtin.command: openssl version -a
+      register: openssl_version
+      changed_when: false
+
+    - name: Make a scratch directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: probe
+      register: probe_dir
+
+    - name: Try each key type
+      block:
+        - name: Generate a throwaway key
+          ansible.builtin.command:
+            argv: "{{ ['openssl', 'genpkey'] + item.value + ['-out', probe_dir.path ~ '/k.pem'] }}"
+          loop: '{{ openssl_probe | dict2items }}'
+          loop_control:
+            label: '{{ item.key }}'
+          register: probe
+          changed_when: false
+          failed_when: false
+          no_log: true
+
+        - name: Report the results
+          ansible.builtin.debug:
+            msg:
+              - '{{ openssl_version.stdout_lines[0] }}'
+              - '{{ openssl_version.stdout_lines | select("match", "^(OPENSSLDIR|built on)") | list | join(" | ") }}'
+              - 'Supported: {{ probe.results | selectattr("rc", "equalto", 0) | map(attribute="item.key") | join(", ") }}'
+              - 'NOT supported: {{ probe.results | rejectattr("rc", "equalto", 0) | map(attribute="item.key") | join(", ") | default("none", true) }}'
+      always:
+        - name: Remove the scratch directory
+          ansible.builtin.file:
+            path: '{{ probe_dir.path }}'
+            state: absent
