@@ -1,0 +1,75 @@
+---
+# Creates an RSA key pair of a chosen size and stores it in Vault KV.
+# Used by the AAP survey template "Create RSA Key (Survey)".
+#
+# rsa_key_size: the survey answer, for example "3072 | Recommended | ...".
+# Only the number before the first " | " is used, so a plain 3072 works too.
+#
+# The key is stored at kv/generic_use_rsa<size>_keys (for example
+# generic_use_rsa4096_keys). The path follows the size and cannot be changed
+# at launch. Each run writes a new KV version; Vault keeps earlier versions.
+#
+# Needs credential 12 "aa - Vault Info - PROD" (vault_url, vault_mount,
+# vault_token, vault_auth_method).
+- name: Create an RSA key and store it in Vault
+  hosts: localhost
+  gather_facts: false
+  vars:
+    rsa_key_size: '3072'
+    rsa_allowed_sizes: [512, 1024, 2048, 3072, 4096, 8192, 16384]
+    rsa_bits: "{{ (rsa_key_size | string).split(' | ')[0] | trim | int }}"
+    rsa_vault_path: generic_use_rsa{{ rsa_bits }}_keys
+  tasks:
+    - name: Check the requested size
+      ansible.builtin.assert:
+        that: rsa_bits | int in rsa_allowed_sizes
+        fail_msg: 'rsa_key_size must be one of {{ rsa_allowed_sizes | join(", ") }}; got "{{ rsa_key_size }}".'
+        quiet: true
+
+    - name: Warn about weak sizes
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: RSA {{ rsa_bits }} is {{ 'broken and for testing only' if rsa_bits | int < 1024
+          else 'deprecated and for legacy systems only' }}. Do not use it to protect anything real.
+      when: rsa_bits | int < 2048
+
+    - name: Make a private working directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: rsa
+      register: rsa_dir
+
+    - name: Create the key and store it
+      block:
+        - name: 01 - Generate the RSA private key (large sizes can take minutes)
+          ansible.builtin.command:
+            argv: [openssl, genpkey, -algorithm, RSA, -pkeyopt, 'rsa_keygen_bits:{{ rsa_bits }}', -out, '{{ rsa_dir.path }}/private.pem']
+            creates: '{{ rsa_dir.path }}/private.pem'
+
+        - name: 02 - Extract the public key
+          ansible.builtin.command:
+            argv: [openssl, pkey, -in, '{{ rsa_dir.path }}/private.pem', -pubout, -out, '{{ rsa_dir.path }}/public.pem']
+            creates: '{{ rsa_dir.path }}/public.pem'
+
+        - name: 03 - Store both keys in Vault KV
+          community.hashi_vault.vault_kv2_write:
+            path: '{{ rsa_vault_path }}'
+            url: '{{ vault_url }}'
+            auth_method: '{{ vault_auth_method }}'
+            token: '{{ vault_token }}'
+            engine_mount_point: '{{ vault_mount }}'
+            data:
+              algorithm: RSA
+              key_size: '{{ rsa_bits }}'
+              public_key: "{{ lookup('ansible.builtin.file', rsa_dir.path ~ '/public.pem') }}"
+              private_key: "{{ lookup('ansible.builtin.file', rsa_dir.path ~ '/private.pem') }}"
+          no_log: true
+
+        - name: Report the result
+          ansible.builtin.debug:
+            msg: 'Stored a new RSA {{ rsa_bits }} key pair in Vault KV at {{ vault_mount }}/{{ rsa_vault_path }}.'
+      always:
+        - name: Remove the working directory and the private key in it
+          ansible.builtin.file:
+            path: '{{ rsa_dir.path }}'
+            state: absent
