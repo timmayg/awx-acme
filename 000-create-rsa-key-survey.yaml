@@ -5,9 +5,10 @@
 # rsa_key_size: the survey answer, for example "3072 | Recommended | ...".
 # Only the number before the first " | " is used, so a plain 3072 works too.
 #
-# The key is stored at kv/generic_use_rsa<size>_keys (for example
-# generic_use_rsa4096_keys). The path follows the size and cannot be changed
-# at launch. Each run writes a new KV version; Vault keeps earlier versions.
+# Every RSA key, whatever its size, goes to the one secret kv/generic_use_rsa
+# (fields: algorithm, key_size, public_key, private_key). The path is fixed and
+# cannot be changed at launch. Each run writes a new KV version, so the latest
+# key replaces the previous one; Vault keeps the earlier versions.
 #
 # Needs credential 12 "aa - Vault Info - PROD" (vault_url, vault_mount,
 # vault_token, vault_auth_method).
@@ -18,7 +19,7 @@
     rsa_key_size: '3072'
     rsa_allowed_sizes: [512, 1024, 2048, 3072, 4096, 8192, 16384]
     rsa_bits: "{{ (rsa_key_size | string).split(' | ')[0] | trim | int }}"
-    rsa_vault_path: generic_use_rsa{{ rsa_bits }}_keys
+    rsa_vault_path: generic_use_rsa
   tasks:
     - name: Check the requested size
       ansible.builtin.assert:

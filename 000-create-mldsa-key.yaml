@@ -10,10 +10,11 @@
 # vault_token, vault_auth_method).
 # Optional: ml_dsa_variant, one of ML-DSA-44, ML-DSA-65 (default), ML-DSA-87.
 #
-# The key is always stored at kv/generic_use_mldsa_keys, next to
-# generic_use_ec384_keys and generic_use_rsa4096_keys. The path is fixed on
-# purpose and cannot be changed at launch. Each run writes a new KV version;
-# Vault keeps the earlier versions.
+# Every ML-DSA key goes to the one secret kv/generic_use_mldsa (fields:
+# algorithm, public_key, private_key), next to generic_use_rsa and
+# generic_use_ec. The path is fixed and cannot be changed at launch. Each run
+# writes a new KV version, so the latest key replaces the previous one; Vault
+# keeps the earlier versions.
 - name: Create an ML-DSA key and store it in Vault
   hosts: localhost
   gather_facts: false
@@ -59,7 +60,7 @@
 
         - name: 03 - Store both keys in Vault KV
           community.hashi_vault.vault_kv2_write:
-            path: generic_use_mldsa_keys
+            path: generic_use_mldsa
             url: '{{ vault_url }}'
             auth_method: '{{ vault_auth_method }}'
             token: '{{ vault_token }}'
@@ -72,7 +73,7 @@
 
         - name: Report the result
           ansible.builtin.debug:
-            msg: 'Stored a new {{ ml_dsa_variant }} key pair in Vault KV at {{ vault_mount }}/generic_use_mldsa_keys.'
+            msg: 'Stored a new {{ ml_dsa_variant }} key pair in Vault KV at {{ vault_mount }}/generic_use_mldsa.'
       always:
         - name: Remove the working directory and the private key in it
           ansible.builtin.file:
