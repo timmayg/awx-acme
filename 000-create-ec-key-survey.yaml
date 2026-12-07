@@ -5,10 +5,10 @@
 # ec_curve: the survey answer, for example "P-384 | Recommended | ...".
 # Only the name before the first " | " is used, so a plain P-384 works too.
 #
-# The key is stored at kv/generic_use_<curve>_keys, for example
-# generic_use_ec384_keys for P-384 or generic_use_ed25519_keys for Ed25519.
-# The path follows the curve and cannot be changed at launch. Each run writes
-# a new KV version; Vault keeps earlier versions.
+# Every EC key, whatever its curve, goes to the one secret kv/generic_use_ec
+# (fields: algorithm, curve, public_key, private_key). The path is fixed and
+# cannot be changed at launch. Each run writes a new KV version, so the latest
+# key replaces the previous one; Vault keeps the earlier versions.
 #
 # W-25519, W-448 and E448 (SP 800-186 alternative representations) are not
 # offered: OpenSSL does not implement them. Curve25519 and Curve448 are offered
@@ -22,29 +22,30 @@
   vars:
     ec_curve: P-384
     ec_name: "{{ (ec_curve | string).split(' | ')[0] | trim }}"
-    # name: [OpenSSL algorithm, OpenSSL curve or '' for Edwards/Montgomery, Vault path]
+    # name: [OpenSSL algorithm, OpenSSL curve or '' for Edwards/Montgomery]
     ec_curves:
-      P-192: [EC, prime192v1, generic_use_ec192_keys]
-      P-224: [EC, secp224r1, generic_use_ec224_keys]
-      P-256: [EC, prime256v1, generic_use_ec256_keys]
-      P-384: [EC, secp384r1, generic_use_ec384_keys]
-      P-521: [EC, secp521r1, generic_use_ec521_keys]
-      Ed25519: [ED25519, '', generic_use_ed25519_keys]
-      Ed448: [ED448, '', generic_use_ed448_keys]
-      X25519: [X25519, '', generic_use_x25519_keys]
-      X448: [X448, '', generic_use_x448_keys]
-      secp256k1: [EC, secp256k1, generic_use_secp256k1_keys]
-      brainpoolP256r1: [EC, brainpoolP256r1, generic_use_brainpoolp256r1_keys]
-      brainpoolP384r1: [EC, brainpoolP384r1, generic_use_brainpoolp384r1_keys]
-      brainpoolP512r1: [EC, brainpoolP512r1, generic_use_brainpoolp512r1_keys]
-      K-233: [EC, sect233k1, generic_use_k233_keys]
-      K-283: [EC, sect283k1, generic_use_k283_keys]
-      K-409: [EC, sect409k1, generic_use_k409_keys]
-      K-571: [EC, sect571k1, generic_use_k571_keys]
-      B-233: [EC, sect233r1, generic_use_b233_keys]
-      B-283: [EC, sect283r1, generic_use_b283_keys]
-      B-409: [EC, sect409r1, generic_use_b409_keys]
-      B-571: [EC, sect571r1, generic_use_b571_keys]
+      P-192: [EC, prime192v1]
+      P-224: [EC, secp224r1]
+      P-256: [EC, prime256v1]
+      P-384: [EC, secp384r1]
+      P-521: [EC, secp521r1]
+      Ed25519: [ED25519, '']
+      Ed448: [ED448, '']
+      X25519: [X25519, '']
+      X448: [X448, '']
+      secp256k1: [EC, secp256k1]
+      brainpoolP256r1: [EC, brainpoolP256r1]
+      brainpoolP384r1: [EC, brainpoolP384r1]
+      brainpoolP512r1: [EC, brainpoolP512r1]
+      K-233: [EC, sect233k1]
+      K-283: [EC, sect283k1]
+      K-409: [EC, sect409k1]
+      K-571: [EC, sect571k1]
+      B-233: [EC, sect233r1]
+      B-283: [EC, sect283r1]
+      B-409: [EC, sect409r1]
+      B-571: [EC, sect571r1]
+    ec_vault_path: generic_use_ec
     ec_deprecated: [P-192, K-233, K-283, K-409, K-571, B-233, B-283, B-409, B-571]
   tasks:
     - name: Check the requested curve
@@ -57,7 +58,6 @@
       ansible.builtin.set_fact:
         ec_algorithm: '{{ ec_curves[ec_name][0] }}'
         ec_openssl_curve: '{{ ec_curves[ec_name][1] }}'
-        ec_vault_path: '{{ ec_curves[ec_name][2] }}'
 
     - name: Warn about deprecated curves
       ansible.builtin.debug:
@@ -108,7 +108,6 @@
             data:
               algorithm: '{{ ec_algorithm }}'
               curve: '{{ ec_name }}'
-              openssl_curve: '{{ ec_openssl_curve }}'
               public_key: "{{ lookup('ansible.builtin.file', ec_dir.path ~ '/public.pem') }}"
               private_key: "{{ lookup('ansible.builtin.file', ec_dir.path ~ '/private.pem') }}"
           no_log: true
